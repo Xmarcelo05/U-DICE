@@ -2,6 +2,27 @@ project_id = "u-dice"
 
 [auth]
 site_url = "com.example.udice://confirm-email"
+additional_redirect_urls = ["com.example.udice://confirm-email"]
+
+[auth.email]
+enable_confirmations = true
+max_frequency = "1m0s"
+otp_length = 8
+
+[auth.email.template.confirmation]
+subject = "Confirma tu correo para unirte a U-DICE"
+content_path = "./supabase/templates/confirmacion_correo.html"
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
+[db.pooler]
+default_pool_size = 15
+max_client_conn = 200
+
+[storage.vector]
+enabled = false
 
 [functions.udice-faculty-admin]
 # The function validates the Auth session and checks the caller's database role.

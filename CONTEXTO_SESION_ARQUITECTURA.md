@@ -44,6 +44,7 @@ En Windows, ejecuta `.\gradlew assembleDebug`. La variante de desarrollo sin con
 ### Perfiles públicos y seguimiento
 
 - Buscar tiene dos pestañas. Publicaciones conserva sus filtros. Personas busca publicadores por nombre y devuelve tarjetas con foto, facultad y total de seguidores.
+- En Publicaciones se puede filtrar por alcance General o Carrera, además de categoría, facultad y fechas. Al crear un aviso, una cuenta ASO elige General o Mi carrera. Los avisos de carrera guardan la carrera de la cuenta autora y el feed solo los muestra a usuarios de esa carrera, además del propio autor.
 - El perfil de un publicador se abre desde Personas o al tocar su foto o nombre en el feed. Sus avisos se cargan en páginas de 20. Al abrir un aviso se reutiliza el detalle de la app y, al volver, se conserva la posición de la lista.
 - `PublisherRepository` consulta perfiles, avisos y conexiones mediante RPC autenticadas. Los perfiles públicos muestran el nombre, la foto, la facultad y el total de seguidores. Las listas de Mi perfil muestran los nombres y fotos de tus propias conexiones en páginas de 20.
 - La relación `seguimientos` se guarda por cuenta en Supabase. Su clave primaria evita duplicados y la RPC solo permite seguir a cuentas ASO distintas de la cuenta activa. La vista Siguiendo consulta avisos de esas cuentas en páginas de 50, mantiene el filtro por categoría y es independiente de las preferencias de facultad de Novedades. El estado vacío de Siguiendo se habilita tras recibir la primera página de forma exitosa y se oculta durante la recarga.
@@ -66,6 +67,7 @@ En Windows, ejecuta `.\gradlew assembleDebug`. La variante de desarrollo sin con
 | [20261125000400](supabase/migrations/20261125000400_participantes_reacciones.sql) | Añade la RPC autenticada del detalle de reacciones. Devuelve totales por emoji y páginas de participantes con nombre y avatar. |
 | [20261125000500](supabase/migrations/20261125000500_perfiles_y_seguimientos.sql) | Crea seguimientos privados por cuenta y añade RPC autenticadas de búsqueda de personas, perfil público, avisos del publicador y feed Siguiendo. |
 | [20261125000600](supabase/migrations/20261125000600_contadores_y_seguidores.sql) | Añade contadores en las tarjetas públicas y RPC para consultar las listas propias de seguidores y cuentas seguidas. |
+| [20261206000100](supabase/migrations/20261206000100_busqueda_filtro_alcance.sql) | Añade la RPC de búsqueda `udice_buscar_publicaciones_con_alcance` con filtro General o Carrera. |
 
 El feed usa PostgREST con un cursor por fecha e ID. La paginación del feed y la edición de multimedia usan las columnas y políticas ya desplegadas.
 

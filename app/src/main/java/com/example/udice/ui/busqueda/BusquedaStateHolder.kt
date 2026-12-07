@@ -42,6 +42,7 @@ class BusquedaStateHolder @Inject constructor(
     val query = savedState.getStateFlow("query", "")
     val category = savedState.getStateFlow("category", "")
     val faculty = savedState.getStateFlow("faculty", "")
+    val scope = savedState.getStateFlow("scope", "")
     private val start = savedState.getStateFlow("startDate", "")
     private val end = savedState.getStateFlow("endDate", "")
     val dates = combine(start, end, ::Pair).stateIn(viewModelScope, SharingStarted.Eagerly, start.value to end.value)
@@ -56,15 +57,15 @@ class BusquedaStateHolder @Inject constructor(
 
     init {
         viewModelScope.launch {
-            combine(query, category, faculty, dates) { query, category, faculty, dates ->
-                PostSearch(query.trim().lowercase(), category, faculty, boundary(dates.first, false), boundary(dates.second, true))
+            combine(query, category, faculty, scope, dates) { query, category, faculty, scope, dates ->
+                PostSearch(query.trim().lowercase(), category, faculty, scope, boundary(dates.first, false), boundary(dates.second, true))
             }.distinctUntilChanged().combine(retries) { search, _ -> search }.collectLatest { search ->
                 pageJob?.cancel()
                 activeSearch = null
                 next = null
                 when {
                     search.query.length in 1..2 -> state.value = SearchResults(tooShort = true)
-                    search.query.isEmpty() && search.category.isEmpty() && search.faculty.isEmpty() &&
+                    search.query.isEmpty() && search.category.isEmpty() && search.faculty.isEmpty() && search.scope.isEmpty() &&
                         search.from == null && search.until == null -> {
                         repository.posts.collect { posts ->
                             state.value = SearchResults(posts = posts.take(SEARCH_PAGE_SIZE).map { it.toSearchResult() })
@@ -88,6 +89,7 @@ class BusquedaStateHolder @Inject constructor(
     fun updateQuery(value: String) { savedState["query"] = value.take(120) }
     fun updateCategory(value: String) { savedState["category"] = value }
     fun updateFaculty(value: String) { savedState["faculty"] = value }
+    fun updateScope(value: String) { savedState["scope"] = value }
     fun updateDate(isStart: Boolean, value: String) { savedState[if (isStart) "startDate" else "endDate"] = value }
 
     fun retry() {

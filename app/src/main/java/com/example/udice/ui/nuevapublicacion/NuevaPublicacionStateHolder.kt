@@ -22,6 +22,7 @@ sealed interface NuevaPublicacionUiState {
     data object Loading : NuevaPublicacionUiState
     data class Content(
         val titulo: String = "", val descripcion: String = "", val categoria: String = "Evento",
+        val alcance: Alcance = Alcance.GENERAL,
         val photos: List<Uri> = emptyList(), val video: Uri? = null,
         val uploadProgress: Int? = null, val isSubmitting: Boolean = false,
         val error: String? = null, val published: Boolean = false
@@ -33,6 +34,7 @@ sealed interface NuevaPublicacionEvent {
     data class TitleChanged(val value: String) : NuevaPublicacionEvent
     data class DescriptionChanged(val value: String) : NuevaPublicacionEvent
     data class CategorySelected(val value: String) : NuevaPublicacionEvent
+    data class ScopeSelected(val value: Alcance) : NuevaPublicacionEvent
     data class ImagesSelected(val photos: List<Uri>) : NuevaPublicacionEvent
     data class RemoveImage(val index: Int) : NuevaPublicacionEvent
     data class VideoSelected(val uri: Uri?) : NuevaPublicacionEvent
@@ -55,6 +57,7 @@ class NuevaPublicacionStateHolder @Inject constructor(
             is NuevaPublicacionEvent.TitleChanged -> _uiState.value = current.copy(titulo = event.value, error = null)
             is NuevaPublicacionEvent.DescriptionChanged -> _uiState.value = current.copy(descripcion = event.value, error = null)
             is NuevaPublicacionEvent.CategorySelected -> _uiState.value = current.copy(categoria = event.value, error = null)
+            is NuevaPublicacionEvent.ScopeSelected -> _uiState.value = current.copy(alcance = event.value, error = null)
             is NuevaPublicacionEvent.ImagesSelected -> {
                 val selection = (current.photos + event.photos).distinct()
                 _uiState.value = if (selection.size <= MAX_PUBLICATION_IMAGES) {
@@ -70,7 +73,8 @@ class NuevaPublicacionStateHolder @Inject constructor(
                 video = event.uri, photos = if (event.uri != null) emptyList() else current.photos, error = null
             )
             NuevaPublicacionEvent.DismissSuccess -> _uiState.value = current.copy(
-                titulo = "", descripcion = "", categoria = "Evento", photos = emptyList(), video = null, published = false, error = null
+                titulo = "", descripcion = "", categoria = "Evento", alcance = Alcance.GENERAL,
+                photos = emptyList(), video = null, published = false, error = null
             )
             NuevaPublicacionEvent.Submit -> submit(current)
         }
@@ -89,6 +93,10 @@ class NuevaPublicacionStateHolder @Inject constructor(
                 _uiState.value = form.copy(error = "Solo una cuenta ASO puede publicar.")
                 return@launch
             }
+            if (form.alcance == Alcance.CARRERA && user.carrera.isNullOrBlank()) {
+                _uiState.value = form.copy(error = "Completa la carrera de la cuenta antes de publicar para esa carrera.")
+                return@launch
+            }
             val post = Post(
                 id = java.util.UUID.randomUUID().toString(),
                 autorId = user.id,
@@ -97,7 +105,8 @@ class NuevaPublicacionStateHolder @Inject constructor(
                 descripcion = form.descripcion.trim(),
                 categoria = Categoria.fromDisplayName(form.categoria),
                 facultad = user.facultad ?: Facultad.CIENCIAS_VIDA_TECNOLOGIAS,
-                alcance = Alcance.GENERAL
+                alcance = form.alcance,
+                carrera = if (form.alcance == Alcance.CARRERA) user.carrera?.trim() else null
             )
             postRepository.createPost(post, form.photos, form.video) { progress ->
                 _uiState.value = form.copy(isSubmitting = true, uploadProgress = progress)

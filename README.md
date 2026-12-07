@@ -135,7 +135,8 @@ flowchart TD
 - **Guardados y preferencias.** Se almacenan por cuenta en Room y permanecen en el dispositivo.
 - **Registro.** Supabase solicita verificar el correo. El enlace abre U-DICE y el usuario puede iniciar sesión con su contraseña.
 - **Feed.** Toca Inicio o cambia de categoría para volver al aviso más reciente de la lista. Tira de la lista desde el borde superior para actualizarla. También se sincroniza al volver tras al menos 60 segundos en segundo plano.
-- **Búsqueda.** Supabase devuelve resúmenes de 20 en 20. Los filtros combinan categoría, facultad y fechas. Si el aviso no está en Room, se descarga al abrir su detalle.
+- **Búsqueda.** Supabase devuelve resúmenes de 20 en 20. Los filtros combinan categoría, facultad, alcance general o carrera y fechas. Si el aviso no está en Room, se descarga al abrir su detalle.
+- **Alcance de publicaciones.** El publicador puede elegir General o Mi carrera al crear un aviso. Los avisos de carrera se asocian a la carrera registrada en su cuenta y solo aparecen en el feed de usuarios de esa carrera. La búsqueda permite filtrar por ambos alcances.
 - **Edición.** Los autores pueden editar texto, emojis y archivos desde un mismo diálogo. En sus tarjetas del feed, el menú permite editar o eliminar.
 - **Imágenes.** Se seleccionan hasta cuatro por aviso y se agrupan en un bloque cuadrado en el formulario, el feed y el detalle. El bucket admite JPG, PNG y WebP de hasta 5 MiB. La lectura por URL es pública y las operaciones de escritura están protegidas por RLS.
 - **Videos.** MP4 opcional de hasta 20 MiB por aviso, sin límite de duración. Pulsa ▶ sobre la miniatura para reproducir en el feed o en el detalle con Media3 ExoPlayer. El video se detiene al salir de la pantalla.
