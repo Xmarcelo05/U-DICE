@@ -17,8 +17,20 @@ interface ReaccionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun cacheReactionTypes(types: List<ReactionTypeEntity>)
 
-    @Insert
-    suspend fun insertReactionType(type: ReactionTypeEntity)
+    @Query("UPDATE reactions SET tipo = :code WHERE tipo = :alias")
+    suspend fun migrateCachedVotes(alias: String, code: String)
+
+    @Query("DELETE FROM reaction_types WHERE id = :alias")
+    suspend fun removeCatalogAlias(alias: String)
+
+    @Transaction
+    suspend fun cacheCloudTypes(types: List<ReactionTypeEntity>, aliases: Map<String, String>) {
+        for ((alias, code) in aliases) {
+            migrateCachedVotes(alias, code)
+            removeCatalogAlias(alias)
+        }
+        cacheReactionTypes(types)
+    }
 
     @Query("""
         INSERT INTO reactions (postId, userId, tipo, createdAt) VALUES (:postId, :userId, :type, :createdAt)

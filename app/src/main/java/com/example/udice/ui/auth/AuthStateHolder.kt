@@ -1,5 +1,6 @@
 package com.example.udice.ui.auth
 
+import android.util.Patterns
 import androidx.lifecycle.ViewModel
 import com.example.udice.BuildConfig
 import androidx.lifecycle.viewModelScope
@@ -42,7 +43,14 @@ class AuthStateHolder @Inject constructor(private val repository: SessionReposit
         if (!_form.value.busy) _form.value = AuthFormState(registering = registering)
     }
 
-    fun login(email: String, password: String) = submit { repository.login(email, password) }
+    fun login(email: String, password: String) = submit {
+        val cleanEmail = normalizeLoginEmail(email)
+        if (!Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
+            Result.failure(IllegalArgumentException("Ingresa un correo válido."))
+        } else {
+            repository.login(cleanEmail, password)
+        }
+    }
 
     fun register(name: String, email: String, password: String, faculty: Facultad, career: String) =
         submit(
@@ -83,3 +91,5 @@ class AuthStateHolder @Inject constructor(private val repository: SessionReposit
         }
     }
 }
+
+internal fun normalizeLoginEmail(email: String): String = email.filterNot(Char::isWhitespace)

@@ -132,27 +132,29 @@ class SupabaseRemoteDataSource @Inject constructor(
         PostSearchPage(results, next)
     }
 
-    override suspend fun getFeedPage(after: FeedCursor?, following: Boolean): Result<PostPage> {
-        val boundary = after?.let {
-            val date = Uri.encode(it.date)
-            "&or=(fecha.lt.$date,and(fecha.eq.$date,id.lt.${it.id}))"
-        }.orEmpty()
-        val query = "select=*,udice_avatar_autor&order=fecha.desc,id.desc&limit=$FEED_PAGE_SIZE$boundary"
-        val response = if (following) dataResult {
-            session.signedRequest { token ->
+    override suspend fun getFeedPage(after: FeedCursor?, following: Boolean, preferredFaculties: Set<String>): Result<PostPage> = dataResult {
+        val facultyList = preferredFaculties.joinToString(",") { JSONObject.quote(it) }
+        rankedFeedPage(after, preferredFaculties.isNotEmpty()) { preferred, cursor, limit ->
+            val boundary = cursor?.let {
+                val date = Uri.encode(it.date)
+                "&or=(fecha.lt.$date,and(fecha.eq.$date,id.lt.${it.id}))"
+            }.orEmpty()
+            val filter = if (preferredFaculties.isEmpty()) "" else {
+                val operator = if (preferred) "in" else "not.in"
+                "&facultad=$operator.(${Uri.encode(facultyList)})"
+            }
+            val query = "select=*,udice_avatar_autor&order=fecha.desc,id.desc&limit=$limit$filter$boundary"
+            val response = if (following) session.signedRequest { token ->
                 cloud.request("rest/v1/rpc/udice_feed_siguiendo?$query", token = token)
-            }
-        } else cloudPosts("GET", query)
-        return response
-            .mapCatching { response ->
-                val rows = JSONArray(response)
-                val posts = List(rows.length()) { rows.getJSONObject(it).toPost() }
-                val next = if (rows.length() == FEED_PAGE_SIZE) {
-                    val last = rows.getJSONObject(rows.length() - 1)
-                    FeedCursor(last.getString("fecha"), last.getString("id"))
-                } else null
-                PostPage(posts, next)
-            }
+            } else cloudPosts("GET", query).getOrThrow()
+            val rows = JSONArray(response)
+            val posts = List(rows.length()) { rows.getJSONObject(it).toPost() }
+            val next = if (rows.length() == limit) {
+                val last = rows.getJSONObject(limit - 1)
+                FeedCursor(last.getString("fecha"), last.getString("id"), preferred)
+            } else null
+            PostPage(posts, next)
+        }
     }
 
     override suspend fun getPosts(): Result<List<Post>> {
@@ -344,4 +346,16 @@ class SupabaseRemoteDataSource @Inject constructor(
 
     override suspend fun unsavePost(userId: String, postId: String): Result<Unit> =
         fallback.unsavePost(userId, postId)
+}
+
+internal suspend fun rankedFeedPage(
+    after: FeedCursor?,
+    hasPreferences: Boolean,
+    read: suspend (preferred: Boolean, cursor: FeedCursor?, limit: Int) -> PostPage
+): PostPage {
+    if (!hasPreferences || after?.preferred == false) return read(false, after, FEED_PAGE_SIZE)
+    val first = read(true, after, FEED_PAGE_SIZE)
+    if (first.next != null) return first
+    val rest = read(false, null, FEED_PAGE_SIZE - first.posts.size)
+    return PostPage(first.posts + rest.posts, rest.next)
 }

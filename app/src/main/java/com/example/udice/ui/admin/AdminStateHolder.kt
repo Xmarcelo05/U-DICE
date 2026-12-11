@@ -62,6 +62,9 @@ class AdminStateHolder @Inject constructor(
     fun addReaction(name: String, emoji: String) =
         submit("Reacción añadida al feed.") { reactions.addReactionType(name, emoji) }
 
+    fun editReaction(id: String, name: String, emoji: String) =
+        submit("Reacción actualizada.") { reactions.editReactionType(id, name, emoji) }
+
     fun clearResult() {
         if (!_operation.value.busy) _operation.value = AdminOperation()
     }

@@ -44,10 +44,18 @@ class ReactionsRepositoryImpl @Inject constructor(
     private val catalogMutex = Mutex()
 
     override val reactionTypes: Flow<List<TipoReaccion>> = reaccionDao.observeCustomTypes()
-        .map { rows -> TipoReaccion.defaults + rows.map { TipoReaccion(it.id, it.label, it.emoji) } }
+        .map { rows ->
+            val types = TipoReaccion.defaults.associateByTo(linkedMapOf()) { it.id }
+            rows.forEach { types[it.id] = TipoReaccion(it.id, it.label, it.emoji) }
+            types.values.toList()
+        }
         .flowOn(ioDispatcher)
 
-    override suspend fun addReactionType(label: String, emoji: String): Result<Unit> = withContext(ioDispatcher) {
+    override suspend fun addReactionType(label: String, emoji: String) = saveReactionType(null, label, emoji)
+
+    override suspend fun editReactionType(id: String, label: String, emoji: String) = saveReactionType(id, label, emoji)
+
+    private suspend fun saveReactionType(id: String?, label: String, emoji: String): Result<Unit> = withContext(ioDispatcher) {
         catalogMutex.withLock {
             dataResult {
                 check(sessionRepository.getCurrentUser()?.rol == Rol.ADMIN) {
@@ -61,32 +69,53 @@ class ReactionsRepositoryImpl @Inject constructor(
                     UCharacter.hasBinaryProperty(it, UProperty.EMOJI_PRESENTATION) ||
                         UCharacter.hasBinaryProperty(it, UProperty.EXTENDED_PICTOGRAPHIC) || it == 0x20E3
                 }) { "Ingresa un emoji válido." }
-                require(reactionTypes.first().none { it.displayName.equals(name, ignoreCase = true) || it.emoji == symbol }) {
+                val types = reactionTypes.first()
+                require(id == null || types.any { it.id == id }) { "La reacción ya no está disponible." }
+                require(types.none { it.id != id && (it.displayName.equals(name, ignoreCase = true) || it.emoji == symbol) }) {
                     "Ya existe una reacción con ese nombre o emoji."
                 }
                 if (sessionRepository is CloudSessionRepository) {
-                    sessionRepository.signedRequest { token ->
-                        cloudHttp.request("rest/v1/tipos_reaccion_udice", "POST", token, JSONObject()
-                            .put("label", name).put("emoji", symbol))
+                    val path = "rest/v1/tipos_reaccion_udice"
+                    val endpoint = when {
+                        id == null -> path
+                        id.startsWith("LOCAL_") -> "$path?id=eq." + id.removePrefix("LOCAL_")
+                        else -> "$path?codigo_base=eq.$id"
                     }
-                    refreshReactionTypes()
-                    return@dataResult
+                    sessionRepository.signedRequest { token ->
+                        val response = cloudHttp.request(endpoint, if (id == null) "POST" else "PATCH", token,
+                            JSONObject().put("label", name).put("emoji", symbol), returnRow = true)
+                        val row = JSONArray(response).optJSONObject(0)
+                        checkNotNull(row) { "No se pudo guardar la reacción. Actualiza el catálogo y vuelve a intentarlo." }
+                        cacheCatalog(listOf(row))
+                    }
+                } else {
+                    val localId = id ?: ("LOCAL_" + UUID.randomUUID().toString().replace("-", "").take(24))
+                    reaccionDao.cacheReactionTypes(listOf(ReactionTypeEntity(localId, name, symbol)))
                 }
-                val id = "LOCAL_" + UUID.randomUUID().toString().replace("-", "").take(24)
-                reaccionDao.insertReactionType(ReactionTypeEntity(id, name, symbol))
             }
         }
     }
 
+    private suspend fun cacheCatalog(rows: List<JSONObject>) {
+        val aliases = mutableMapOf<String, String>()
+        val types = rows.map { row ->
+            val uuidKey = "LOCAL_" + row.getString("id")
+            val id = if (row.isNull("codigo_base")) uuidKey else row.getString("codigo_base").also {
+                aliases[uuidKey] = it
+            }
+            ReactionTypeEntity(id, row.getString("label"), row.getString("emoji"))
+        }
+        reaccionDao.cacheCloudTypes(types, aliases)
+    }
+
     override suspend fun refreshReactionTypes(): Result<Unit> = withContext(ioDispatcher) {
-        dataResult {
-            if (sessionRepository is CloudSessionRepository) {
-                sessionRepository.signedRequest { token ->
-                    val rows = JSONArray(cloudHttp.request("rest/v1/tipos_reaccion_udice?select=id,label,emoji", token = token))
-                    reaccionDao.cacheReactionTypes((0 until rows.length()).map { index ->
-                        val row = rows.getJSONObject(index)
-                        ReactionTypeEntity("LOCAL_" + row.getString("id"), row.getString("label"), row.getString("emoji"))
-                    })
+        catalogMutex.withLock {
+            dataResult {
+                if (sessionRepository is CloudSessionRepository) {
+                    sessionRepository.signedRequest { token ->
+                        val rows = JSONArray(cloudHttp.request("rest/v1/tipos_reaccion_udice?select=*", token = token))
+                        cacheCatalog(List(rows.length()) { rows.getJSONObject(it) })
+                    }
                 }
             }
         }

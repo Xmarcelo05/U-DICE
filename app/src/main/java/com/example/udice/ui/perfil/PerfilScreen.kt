@@ -37,10 +37,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.layout.ContentScale
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
+import com.example.udice.R
+import com.example.udice.ui.components.ProfileAvatar
 import com.example.udice.BuildConfig
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,29 +96,11 @@ fun PerfilScreen(
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Iniciales de la cuenta activa
-                Box(
-                    modifier = Modifier
-                        .size(72.dp)
-                        .clip(CircleShape)
-                        .background(AzulPrincipal),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = user.nombre.split(" ").filter(String::isNotBlank).take(2).joinToString("") { it.take(1).uppercase() },
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Blanco
-                    )
-                    user.avatarUrl?.let { url ->
-                        AsyncImage(
-                            model = url,
-                            contentDescription = "Foto de perfil",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(72.dp)
-                        )
-                    }
-                }
+                ProfileAvatar(
+                    url = user.avatarUrl,
+                    defaultPhoto = if (user.rol == Rol.ASO) R.drawable.profile_library else R.drawable.profile_books,
+                    modifier = Modifier.size(72.dp)
+                )
                 if (BuildConfig.UDICE_SUPABASE) {
                     TextButton(
                         enabled = !photoState.saving,
@@ -154,9 +136,11 @@ fun PerfilScreen(
                         TextButton(onClick = { stateHolder.openConnections(false) }) {
                             Text("${totals?.following ?: "—"} siguiendo")
                         }
-                        TextButton(onClick = { stateHolder.openConnections(true) }) {
-                            val followers = totals?.followers
-                            Text("${followers ?: "—"} ${if (followers == 1L) "seguidor" else "seguidores"}")
+                        if (user.rol == Rol.ASO) {
+                            TextButton(onClick = { stateHolder.openConnections(true) }) {
+                                val followers = totals?.followers
+                                Text("${followers ?: "—"} ${if (followers == 1L) "seguidor" else "seguidores"}")
+                            }
                         }
                     }
                 }

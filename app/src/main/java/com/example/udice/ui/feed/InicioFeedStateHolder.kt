@@ -13,6 +13,9 @@ import com.example.udice.data.model.TipoReaccion
 import com.example.udice.data.repository.PostRepository
 import com.example.udice.data.repository.PublisherRepository
 import kotlinx.coroutines.Job
+import com.example.udice.data.model.defaultPreferences
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import com.example.udice.data.repository.PreferencesRepository
 import com.example.udice.data.repository.ReactionsRepository
@@ -92,6 +95,7 @@ class InicioFeedStateHolder @Inject constructor(
     )
 
     private data class FeedPages(
+        val preferredFaculties: Set<String> = emptySet(),
         val ids: Set<String>? = null,
         val following: Boolean = false,
         val newest: Long = Long.MIN_VALUE,
@@ -108,8 +112,21 @@ class InicioFeedStateHolder @Inject constructor(
     private var requestVersion = 0
     private var backgroundSince: Long? = null
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun observeFeedPreferences() = viewModelScope.launch {
+        sessionRepository.currentUser.map { it?.id }.distinctUntilChanged().flatMapLatest { userId ->
+            if (userId == null) flowOf(null) else preferencesRepository.observePreferences(userId).map { stored ->
+                userId to (defaultPreferences + stored).filterValues { it }.keys
+            }
+        }.distinctUntilChanged().collect { selection ->
+            pageRequest?.cancel()
+            pages.value = FeedPages(following = pages.value.following, preferredFaculties = selection?.second.orEmpty())
+            if (selection != null) refreshFeed(force = true, syncReactions = true)
+        }
+    }
+
     init {
-        refreshFeed(resetScroll = false)
+        observeFeedPreferences()
         viewModelScope.launch {
             publishers.followChanges.drop(1).collect {
                 if (pages.value.following) refreshFeed(force = true)
@@ -129,19 +146,21 @@ class InicioFeedStateHolder @Inject constructor(
         }
     }
 
-    private fun refreshFeed(resetScroll: Boolean = true, force: Boolean = false) {
+    private fun refreshFeed(resetScroll: Boolean = true, force: Boolean = false, syncReactions: Boolean = !force) {
         if (!force && (isRefreshing.value || pages.value.loading)) return
+        val preferredFaculties = pages.value.preferredFaculties
         val following = pages.value.following
         val version = ++requestVersion
         pageRequest?.cancel()
-        if (force) pages.value = FeedPages(following = following)
+        if (force) pages.value = FeedPages(following = following, preferredFaculties = preferredFaculties)
         isRefreshing.value = true
         pageRequest = viewModelScope.launch {
             try {
                 sessionRepository.getCurrentUser() ?: return@launch
                 val cached = postRepository.posts.first()
-                val postsError = postRepository.loadFeedPage(null, following).onSuccess { page ->
+                val postsError = postRepository.loadFeedPage(null, following, preferredFaculties).onSuccess { page ->
                     pages.value = FeedPages(
+                        preferredFaculties = preferredFaculties,
                         ids = page.posts.map { it.id }.toSet(),
                         following = following,
                         newest = page.posts.maxOfOrNull { it.fecha } ?: cached.maxOfOrNull { it.fecha } ?: Long.MIN_VALUE,
@@ -150,7 +169,7 @@ class InicioFeedStateHolder @Inject constructor(
                     )
                     if (resetScroll) refreshVersion.value++
                 }.exceptionOrNull()
-                val reactionsError = if (force) null else reactionsRepository.syncReactions().exceptionOrNull()
+                val reactionsError = if (syncReactions) reactionsRepository.syncReactions().exceptionOrNull() else null
                 feedError.value = postsError?.let { "No se pudieron sincronizar los avisos." }
                     ?: reactionsError?.message
             } finally {
@@ -165,7 +184,7 @@ class InicioFeedStateHolder @Inject constructor(
         if (isRefreshing.value || current.loading) return
         pages.value = current.copy(loading = true, failed = false)
         pageRequest = viewModelScope.launch {
-            postRepository.loadFeedPage(next, current.following).fold(
+            postRepository.loadFeedPage(next, current.following, current.preferredFaculties).fold(
                 onSuccess = { page ->
                     pages.value = current.copy(
                         ids = current.ids.orEmpty() + page.posts.map { it.id }, next = page.next, loading = false, failed = false
@@ -180,33 +199,23 @@ class InicioFeedStateHolder @Inject constructor(
 
     private fun feedFor(userId: String): Flow<InicioFeedUiState> = combine(
         postRepository.posts,
-        preferencesRepository.observePreferences(userId),
         reactionsRepository.observeAllReactions(userId).combine(reactionsRepository.reactionTypes) { summaries, types ->
             summaries to types
         },
         savedPostsRepository.observeSavedPostIds(userId),
         filterFlow
-    ) { posts, preferences, reactionData, savedIds, filter ->
+    ) { posts, reactionData, savedIds, filter ->
         val (reactionsMap, types) = reactionData
         val category = filter.category
         val loaded = filter.pages.ids?.let { ids ->
             posts.filter { it.id in ids || (!filter.pages.following &&
-                it.id !in filter.pages.cachedBeforeRefresh && it.fecha > filter.pages.newest) }
-        } ?: if (filter.pages.following) emptyList() else posts.take(FEED_PAGE_SIZE)
-
-        // 1. Filtrar por preferencias de facultad (RF 3 y RF 6)
-        val filteredByPrefs = if (preferences.isEmpty()) {
-            loaded
-        } else {
-            loaded.filter { post ->
-                val isFacultyEnabled = preferences[post.facultad.displayName]
-                isFacultyEnabled ?: true
-            }
-        }
+                it.id !in filter.pages.cachedBeforeRefresh && it.fecha > filter.pages.newest &&
+                (filter.pages.next?.preferred != true || it.facultad.displayName in filter.pages.preferredFaculties)) }
+        } ?: if (filter.pages.following) emptyList() else posts
 
         // 2. Filtrar por categoría seleccionada (RF 13)
         val filteredByCategory = if (category == "Todos") {
-            filteredByPrefs
+            loaded
         } else {
             val mappedCategory = when (category) {
                 "Eventos" -> Categoria.EVENTO
@@ -217,14 +226,17 @@ class InicioFeedStateHolder @Inject constructor(
                 else -> null
             }
             if (mappedCategory != null) {
-                filteredByPrefs.filter { it.categoria == mappedCategory }
+                loaded.filter { it.categoria == mappedCategory }
             } else {
-                filteredByPrefs
+                loaded
             }
         }
 
-        // 3. Ordenar cronológicamente descendente (RF 6: del más reciente al más antiguo)
-        val sortedPosts = filteredByCategory.sortedWith(compareByDescending<Post> { it.fecha }.thenByDescending { it.id })
+        val ranked = filteredByCategory.sortedWith(
+            compareByDescending<Post> { it.facultad.displayName in filter.pages.preferredFaculties }
+                .thenByDescending { it.fecha }.thenByDescending { it.id }
+        )
+        val sortedPosts = if (filter.pages.ids == null) ranked.take(FEED_PAGE_SIZE) else ranked
 
         // 4. Mapear con reacciones (RF 9) y estado de guardado
         val items = sortedPosts.map { post ->
@@ -287,7 +299,7 @@ class InicioFeedStateHolder @Inject constructor(
             InicioFeedEvent.Refresh -> refreshFeed()
             InicioFeedEvent.LoadMore -> loadMore()
             is InicioFeedEvent.SelectFollowing -> if (pages.value.following != event.value) {
-                pages.value = FeedPages(following = event.value)
+                pages.value = FeedPages(following = event.value, preferredFaculties = pages.value.preferredFaculties)
                 refreshFeed(force = true)
             }
         }

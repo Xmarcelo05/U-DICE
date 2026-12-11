@@ -87,10 +87,10 @@ class PostRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun loadFeedPage(after: FeedCursor?, following: Boolean): Result<PostPage> = withContext(ioDispatcher) {
+    override suspend fun loadFeedPage(after: FeedCursor?, following: Boolean, preferredFaculties: Set<String>): Result<PostPage> = withContext(ioDispatcher) {
         updateCache {
             if (!usesCloud) return@updateCache PostPage(if (following) emptyList() else localDataSource.observePosts().first(), null)
-            val page = remoteDataSource.getFeedPage(after, following).getOrThrow()
+            val page = remoteDataSource.getFeedPage(after, following, preferredFaculties).getOrThrow()
             localDataSource.insertPosts(page.posts)
             page
         }

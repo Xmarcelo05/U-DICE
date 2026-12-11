@@ -63,6 +63,7 @@ private sealed interface AdminAction {
     data object Create : AdminAction
     data class Reset(val account: User) : AdminAction
     data class Delete(val account: User) : AdminAction
+    data class EditReaction(val type: TipoReaccion) : AdminAction
     data object AddReaction : AdminAction
 }
 
@@ -92,7 +93,8 @@ fun AdminRoute(stateHolder: AdminStateHolder = hiltViewModel()) {
             onCreate = stateHolder::createAccount,
             onReset = stateHolder::resetPassword,
             onDelete = stateHolder::deleteAccount,
-            onAddReaction = stateHolder::addReaction
+            onAddReaction = stateHolder::addReaction,
+            onEditReaction = stateHolder::editReaction
         )
     }
 }
@@ -146,7 +148,12 @@ private fun AdminScreen(
             if (showingReactions) {
                 items(reactions, key = { it.id }) { type ->
                     AdminCard {
-                        Text("${type.emoji}  ${type.displayName}", style = MaterialTheme.typography.titleMedium)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("${type.emoji}  ${type.displayName}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            TextButton(onClick = { onAction(AdminAction.EditReaction(type)) }, enabled = !operation.busy) {
+                                Text("Editar")
+                            }
+                        }
                     }
                 }
             } else {
@@ -200,12 +207,14 @@ private fun AdminActionDialog(
     onCreate: (String, String, String, Facultad) -> Unit,
     onReset: (String, String) -> Unit,
     onDelete: (String) -> Unit,
-    onAddReaction: (String, String) -> Unit
+    onAddReaction: (String, String) -> Unit,
+    onEditReaction: (String, String, String) -> Unit
 ) {
-    var name by remember(action) { mutableStateOf("") }
+    val editing = (action as? AdminAction.EditReaction)?.type
+    var name by remember(action) { mutableStateOf(editing?.displayName.orEmpty()) }
     var email by remember(action) { mutableStateOf("") }
     var password by remember(action) { mutableStateOf("") }
-    var emoji by remember(action) { mutableStateOf("") }
+    var emoji by remember(action) { mutableStateOf(editing?.emoji.orEmpty()) }
     var faculty by remember(action) { mutableStateOf<Facultad?>(null) }
     var expanded by remember(action) { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
@@ -215,12 +224,15 @@ private fun AdminActionDialog(
         AdminAction.Create -> "Crear cuenta de facultad"
         is AdminAction.Reset -> "Cambiar contraseña"
         is AdminAction.Delete -> "Eliminar cuenta"
+        is AdminAction.EditReaction -> "Editar reacción"
         AdminAction.AddReaction -> "Añadir reacción"
     }
     val valid = when (action) {
         AdminAction.Create -> name.isNotBlank() && email.isNotBlank() && password.isNotEmpty() && faculty != null
         is AdminAction.Reset -> password.isNotEmpty()
         is AdminAction.Delete -> true
+        is AdminAction.EditReaction -> name.isNotBlank() && emoji.isNotBlank() &&
+            (name.trim() != action.type.displayName || emoji.trim() != action.type.emoji)
         AdminAction.AddReaction -> name.isNotBlank() && emoji.isNotBlank()
     }
 
@@ -231,7 +243,7 @@ private fun AdminActionDialog(
         containerColor = colors.surface,
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (action == AdminAction.Create || action == AdminAction.AddReaction) {
+                if (action == AdminAction.Create || action == AdminAction.AddReaction || editing != null) {
                     AdminField(name, { name = it }, "Nombre", enabled)
                 }
                 when (action) {
@@ -265,7 +277,7 @@ private fun AdminActionDialog(
                     }
                     is AdminAction.Reset -> Text(action.account.email)
                     is AdminAction.Delete -> Text("¿Eliminar el acceso de ${action.account.email}? Sus avisos publicados seguirán visibles.")
-                    AdminAction.AddReaction -> AdminField(emoji, { emoji = it }, "Emoji", enabled)
+                    AdminAction.AddReaction, is AdminAction.EditReaction -> AdminField(emoji, { emoji = it }, "Emoji", enabled)
                 }
                 if (action == AdminAction.Create || action is AdminAction.Reset) {
                     OutlinedTextField(
@@ -290,6 +302,7 @@ private fun AdminActionDialog(
                         AdminAction.Create -> faculty?.let { onCreate(name, email, password, it) }
                         is AdminAction.Reset -> onReset(action.account.id, password)
                         is AdminAction.Delete -> onDelete(action.account.id)
+                        is AdminAction.EditReaction -> onEditReaction(action.type.id, name, emoji)
                         AdminAction.AddReaction -> onAddReaction(name, emoji)
                     }
                 },

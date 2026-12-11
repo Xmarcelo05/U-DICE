@@ -1,9 +1,7 @@
 package com.example.udice.ui.perfilpublico
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
@@ -29,12 +26,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
+import com.example.udice.R
+import com.example.udice.ui.components.ProfileAvatar
 import com.example.udice.data.model.Categoria
 import com.example.udice.data.repository.Publisher
 import java.text.DateFormat
@@ -141,13 +137,7 @@ fun PublisherRoute(onBack: () -> Unit, onPost: (String) -> Unit, stateHolder: Pu
 @Composable
 internal fun PublisherIdentity(person: Publisher, modifier: Modifier = Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.size(52.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(person.name.trim().take(1).uppercase())
-            person.avatar?.let { AsyncImage(it, null, Modifier.size(52.dp), contentScale = ContentScale.Crop) }
-        }
+        ProfileAvatar(person.avatar, R.drawable.profile_library, Modifier.size(52.dp))
         Column {
             Text(person.name, style = MaterialTheme.typography.titleMedium)
             person.faculty?.let { Text(it, style = MaterialTheme.typography.bodySmall) }

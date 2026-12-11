@@ -269,7 +269,7 @@ fun PreferenciasScreen(
                 },
                 text = {
                     Text(
-                        text = "Tus facultades y dependencias de interés se han actualizado y sincronizado correctamente.",
+                        text = "En Inicio verás primero los avisos de las facultades y dependencias que seleccionaste.",
                         fontSize = 14.sp,
                         color = GrisPizarra
                     )

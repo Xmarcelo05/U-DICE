@@ -1,5 +1,6 @@
 package com.example.udice.ui.preferencias
 
+import com.example.udice.data.model.defaultPreferences
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.udice.data.repository.PreferencesRepository
@@ -30,17 +31,6 @@ sealed interface PreferenciasEvent {
     data object Cancel : PreferenciasEvent
     data object DismissSuccess : PreferenciasEvent
 }
-
-val defaultPreferences = mapOf(
-    "Ciencias de la Vida y Tecnologías" to true,
-    "Ciencias de la Salud" to true,
-    "Ingeniería, Industria y Construcción" to false,
-    "Facultad de Ciencias Administrativas, Contables y Comercio" to false,
-    "Facultad de Educación, Turismo, Artes y Humanidades" to false,
-    "Facultad de Ciencias Sociales, Derecho y Bienestar" to false,
-    "Bienestar Universitario" to true,
-    "Instituto de Idiomas" to false
-)
 
 @HiltViewModel
 class PreferenciasStateHolder @Inject constructor(
