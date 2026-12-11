@@ -49,6 +49,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.udice.R
 import com.example.udice.ui.components.UdiceLogo
 
 @Composable
@@ -95,7 +96,7 @@ fun LoginScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         // Logo e Identidad
-                        UdiceLogo(size = 64.dp)
+                        UdiceLogo(size = 126.dp, logoResource = R.drawable.logoudicenegativo)
 
                         Spacer(modifier = Modifier.height(20.dp))
 

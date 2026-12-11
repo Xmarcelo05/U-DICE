@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.udice.R
@@ -51,7 +52,7 @@ fun UDiceHeader(
             .fillMaxWidth()
             .background(gradientBrush)
             .statusBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .padding(start = 6.dp, end = 20.dp, top = 16.dp, bottom = 16.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -64,20 +65,21 @@ fun UDiceHeader(
             ) {
                 // Logo de la App
                 Image(
-                    painter = painterResource(id = R.drawable.logoudicenegativo),
+                    painter = painterResource(id = R.drawable.logoudiceblanconegativo),
                     contentDescription = "Logo U-DICE",
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(75.dp)
                 )
 
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(4.dp))
 
                 Column {
                     Text(
-                        text = "UNIVERSIDAD",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White.copy(alpha = 0.8f),
-                        letterSpacing = 1.sp
+                        text = "ULEAM",
+                        fontFamily = FontFamily.SansSerif,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Color.White,
+                        letterSpacing = 2.6.sp
                     )
                     Text(
                         text = title,
