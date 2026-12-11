@@ -1,5 +1,9 @@
-package com.example.udice.ui.screens
+package com.example.udice.ui.nuevapublicacion
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,6 +32,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -35,9 +42,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,6 +51,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.udice.data.model.MAX_PUBLICATION_IMAGES
+import com.example.udice.ui.components.PublicationImageGrid
 import com.example.udice.ui.theme.AzulPrincipal
 import com.example.udice.ui.theme.Blanco
 import com.example.udice.ui.theme.ColorAviso
@@ -61,15 +69,31 @@ import com.example.udice.ui.theme.UDICETheme
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NuevaPublicacionScreen(
-    onPublicacionExitosa: () -> Unit = {}
+    state: NuevaPublicacionUiState.Content,
+    onTituloChange: (String) -> Unit,
+    onDescripcionChange: (String) -> Unit,
+    onCategoriaChange: (String) -> Unit,
+    onImagesSelected: (List<Uri>) -> Unit,
+    onRemoveImage: (Int) -> Unit,
+    onVideoSelected: (Uri?) -> Unit,
+    onSubmit: () -> Unit,
+    onDismissSuccess: () -> Unit,
+    onPublicacionExitosa: () -> Unit
 ) {
-    var titulo by remember { mutableStateOf("") }
-    var descripcion by remember { mutableStateOf("") }
-    var selectedCategoria by remember { mutableStateOf("Evento") }
-    var hasImage by remember { mutableStateOf(false) }
-    var showDialogSuccess by remember { mutableStateOf(false) }
-
     val scrollState = rememberScrollState()
+    val remaining = MAX_PUBLICATION_IMAGES - state.photos.size
+    val singlePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) onImagesSelected(listOf(uri))
+    }
+    val multiplePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(maxOf(2, remaining))
+    ) { photos ->
+        if (photos.isNotEmpty()) onImagesSelected(photos)
+    }
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) onVideoSelected(uri)
+    }
+    val hasImage = state.photos.isNotEmpty()
 
     val categorias = listOf(
         "Evento" to ColorEvento,
@@ -105,8 +129,8 @@ fun NuevaPublicacionScreen(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
-                    value = titulo,
-                    onValueChange = { titulo = it },
+                    value = state.titulo,
+                    onValueChange = onTituloChange,
                     placeholder = { Text("Escribe un título para la publicación...", color = GrisPizarra.copy(alpha = 0.6f)) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
@@ -131,8 +155,8 @@ fun NuevaPublicacionScreen(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
-                    value = descripcion,
-                    onValueChange = { descripcion = it },
+                    value = state.descripcion,
+                    onValueChange = onDescripcionChange,
                     placeholder = { Text("Detalla la información extracurricular...", color = GrisPizarra.copy(alpha = 0.6f)) },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -164,7 +188,7 @@ fun NuevaPublicacionScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     categorias.forEach { (nombre, colorBase) ->
-                        val isSelected = selectedCategoria == nombre
+                        val isSelected = state.categoria == nombre
                         val backgroundColor = if (isSelected) colorBase else Color(0xFFF1F5F9)
                         val textColor = when {
                             isSelected && nombre == "Convocatoria" -> ColorConvocatoriaTexto
@@ -176,7 +200,7 @@ fun NuevaPublicacionScreen(
                             shape = RoundedCornerShape(20.dp),
                             color = backgroundColor,
                             border = if (isSelected) null else BorderStroke(1.dp, GrisBordes),
-                            modifier = Modifier.clickable { selectedCategoria = nombre }
+                            modifier = Modifier.clickable { onCategoriaChange(nombre) }
                         ) {
                             Text(
                                 text = nombre,
@@ -198,7 +222,10 @@ fun NuevaPublicacionScreen(
                     border = BorderStroke(1.dp, if (hasImage) AzulPrincipal else GrisBordes),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { hasImage = !hasImage }
+                        .clickable(enabled = !state.isSubmitting && remaining > 0) {
+                            val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            if (remaining == 1) singlePicker.launch(request) else multiplePicker.launch(request)
+                        }
                 ) {
                     Row(
                         modifier = Modifier.padding(vertical = 16.dp, horizontal = 20.dp),
@@ -213,7 +240,7 @@ fun NuevaPublicacionScreen(
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = if (hasImage) "Imagen adjuntada ✓" else "Agregar imagen",
+                            text = "Imágenes (${state.photos.size}/$MAX_PUBLICATION_IMAGES)",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
                             color = if (hasImage) AzulPrincipal else GrisPizarra
@@ -221,16 +248,42 @@ fun NuevaPublicacionScreen(
                     }
                 }
 
+                if (hasImage) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    PublicationImageGrid(state.photos, onRemove = onRemoveImage.takeUnless { state.isSubmitting })
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        videoPicker.launch(PickVisualMediaRequest(
+                            ActivityResultContracts.PickVisualMedia.SingleMimeType("video/mp4")
+                        ))
+                    },
+                    enabled = !state.isSubmitting,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (state.video == null) "Agregar video MP4" else "Cambiar video MP4")
+                }
+                Text("Video opcional, hasta 20 MB", color = GrisPizarra, fontSize = 12.sp)
+                if (state.video != null) {
+                    TextButton(onClick = { onVideoSelected(null) }, enabled = !state.isSubmitting) {
+                        Text("Quitar video")
+                    }
+                }
+                state.uploadProgress?.let { percent ->
+                    LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+                    Text(if (percent == 100) "Guardando publicación…" else "Subiendo video: $percent%")
+                }
+
+                state.error?.let { message ->
+                    Text(text = message, color = Color(0xFFB91C1C), modifier = Modifier.padding(top = 12.dp))
+                }
                 Spacer(modifier = Modifier.height(28.dp))
 
                 // BOTÓN PUBLICAR
                 Button(
-                    onClick = {
-                        if (titulo.isNotBlank() && descripcion.isNotBlank()) {
-                            showDialogSuccess = true
-                        }
-                    },
-                    enabled = titulo.isNotBlank() && descripcion.isNotBlank(),
+                    onClick = onSubmit,
+                    enabled = !state.isSubmitting,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp),
@@ -242,7 +295,7 @@ fun NuevaPublicacionScreen(
                     )
                 ) {
                     Text(
-                        text = "Publicar",
+                        text = if (state.isSubmitting) "Publicando…" else "Publicar",
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp
                     )
@@ -252,7 +305,7 @@ fun NuevaPublicacionScreen(
     }
 
     // Diálogo de confirmación de publicación exitosa
-    if (showDialogSuccess) {
+    if (state.published) {
         AlertDialog(
             onDismissRequest = { },
             icon = {
@@ -272,7 +325,7 @@ fun NuevaPublicacionScreen(
             },
             text = {
                 Text(
-                    text = "Tu publicación sobre '$titulo' ha sido difundida correctamente a la comunidad universitaria.",
+                    text = "Tu publicación sobre '${state.titulo}' ha sido difundida correctamente a la comunidad universitaria.",
                     fontSize = 14.sp,
                     color = GrisPizarra
                 )
@@ -280,12 +333,7 @@ fun NuevaPublicacionScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        // Reiniciar campos al publicar
-                        titulo = ""
-                        descripcion = ""
-                        selectedCategoria = "Evento"
-                        hasImage = false
-                        showDialogSuccess = false
+                        onDismissSuccess()
                         onPublicacionExitosa()
                     }
                 ) {
@@ -298,10 +346,37 @@ fun NuevaPublicacionScreen(
     }
 }
 
+@Composable
+fun NuevaPublicacionRoute(
+    onPublicacionExitosa: () -> Unit,
+    stateHolder: NuevaPublicacionStateHolder = hiltViewModel()
+) {
+    val state by stateHolder.uiState.collectAsStateWithLifecycle()
+    when (val current = state) {
+        is NuevaPublicacionUiState.Content -> NuevaPublicacionScreen(
+            state = current,
+            onTituloChange = { stateHolder.onEvent(NuevaPublicacionEvent.TitleChanged(it)) },
+            onDescripcionChange = { stateHolder.onEvent(NuevaPublicacionEvent.DescriptionChanged(it)) },
+            onCategoriaChange = { stateHolder.onEvent(NuevaPublicacionEvent.CategorySelected(it)) },
+            onImagesSelected = { stateHolder.onEvent(NuevaPublicacionEvent.ImagesSelected(it)) },
+            onRemoveImage = { stateHolder.onEvent(NuevaPublicacionEvent.RemoveImage(it)) },
+            onVideoSelected = { stateHolder.onEvent(NuevaPublicacionEvent.VideoSelected(it)) },
+            onSubmit = { stateHolder.onEvent(NuevaPublicacionEvent.Submit) },
+            onDismissSuccess = { stateHolder.onEvent(NuevaPublicacionEvent.DismissSuccess) },
+            onPublicacionExitosa = onPublicacionExitosa
+        )
+        NuevaPublicacionUiState.Loading -> Unit
+        is NuevaPublicacionUiState.Error -> Text(text = current.message)
+    }
+}
+
 @Preview(showBackground = true)
 @Composable
 fun NuevaPublicacionScreenPreview() {
     UDICETheme {
-        NuevaPublicacionScreen()
+        NuevaPublicacionScreen(
+            state = NuevaPublicacionUiState.Content(), onTituloChange = {}, onDescripcionChange = {},
+            onCategoriaChange = {}, onImagesSelected = {}, onRemoveImage = {}, onVideoSelected = {}, onSubmit = {}, onDismissSuccess = {}, onPublicacionExitosa = {}
+        )
     }
 }
