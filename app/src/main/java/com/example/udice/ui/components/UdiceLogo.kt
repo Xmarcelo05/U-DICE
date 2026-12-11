@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -23,20 +24,23 @@ import com.example.udice.ui.theme.GrisPizarra
 fun UdiceLogo(
     modifier: Modifier = Modifier,
     size: Dp = 72.dp,
-    showText: Boolean = true
+    showText: Boolean = true,
+    logoResource: Int = R.drawable.logoudiceblanco
 ) {
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Image(
-            painter = painterResource(id = R.drawable.logoudiceblanco),
+            painter = painterResource(id = logoResource),
             contentDescription = "Logo U-DICE",
-            modifier = Modifier.size(size)
+            modifier = Modifier
+                .size(size)
+                .offset(y = if (showText) 20.dp else 0.dp)
         )
 
         if (showText) {
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = "U-DICE",
                 style = MaterialTheme.typography.headlineMedium.copy(
