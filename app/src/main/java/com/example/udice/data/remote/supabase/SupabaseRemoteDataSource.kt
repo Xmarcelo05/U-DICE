@@ -107,13 +107,12 @@ class SupabaseRemoteDataSource @Inject constructor(
             .put("texto", search.query)
             .put("categoria_filtro", search.category.ifBlank { null } ?: JSONObject.NULL)
             .put("facultad_filtro", Facultad.entries.find { it.name == search.faculty }?.displayName ?: JSONObject.NULL)
-            .put("alcance_filtro", search.scope.ifBlank { null } ?: JSONObject.NULL)
             .put("desde", search.from ?: JSONObject.NULL)
             .put("hasta", search.until ?: JSONObject.NULL)
             .put("cursor_fecha", after?.date ?: JSONObject.NULL)
             .put("cursor_id", after?.id ?: JSONObject.NULL)
         val rows = session.signedRequest { token ->
-            JSONArray(cloud.request("rest/v1/rpc/udice_buscar_publicaciones_con_alcance", "POST", token, body))
+            JSONArray(cloud.request("rest/v1/rpc/udice_buscar_publicaciones", "POST", token, body))
         }
         val results = List(rows.length()) { index ->
             val row = rows.getJSONObject(index)

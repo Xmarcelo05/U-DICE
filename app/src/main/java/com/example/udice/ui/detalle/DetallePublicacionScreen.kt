@@ -28,7 +28,6 @@ import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -177,12 +176,6 @@ fun DetallePublicacionScreen(
                         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
                             .format(Date(post.fecha))
                     }
-                    val scopeLabel = when (post.alcance.name) {
-                        "GENERAL" -> "Alcance general"
-                        "CARRERA" -> post.carrera?.let { "Carrera: $it" } ?: "Específico de carrera"
-                        else -> post.alcance.name
-                    }
-
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -232,17 +225,6 @@ fun DetallePublicacionScreen(
                                             color = colors.primary
                                         )
                                     }
-                                    Surface(
-                                        color = GrisAzuladoClaro,
-                                        shape = RoundedCornerShape(8.dp)
-                                    ) {
-                                        Text(
-                                            text = scopeLabel,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = colors.onSurfaceVariant
-                                        )
-                                    }
                                 }
 
                                 Text(
@@ -265,7 +247,6 @@ fun DetallePublicacionScreen(
                                         DetailMetaRow(Icons.Default.Person, post.autorNombre)
                                     }
                                     DetailMetaRow(Icons.Default.CalendarToday, formattedDate)
-                                    DetailMetaRow(Icons.Default.Public, scopeLabel)
                                 }
 
                                 HorizontalDivider(color = colors.outline)

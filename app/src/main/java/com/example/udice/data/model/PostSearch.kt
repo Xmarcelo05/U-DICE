@@ -6,7 +6,6 @@ data class PostSearch(
     val query: String,
     val category: String,
     val faculty: String,
-    val scope: String,
     val from: String?,
     val until: String?
 )

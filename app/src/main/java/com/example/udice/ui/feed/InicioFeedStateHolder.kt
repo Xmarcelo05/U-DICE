@@ -5,7 +5,6 @@ import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.udice.data.model.Categoria
-import com.example.udice.data.model.Alcance
 import com.example.udice.data.model.FEED_PAGE_SIZE
 import com.example.udice.data.model.FeedCursor
 import com.example.udice.data.model.Post
@@ -179,7 +178,7 @@ class InicioFeedStateHolder @Inject constructor(
 
     private val filterFlow = combine(selectedCategory, isRefreshing, feedError, refreshVersion, pages, ::FeedControls)
 
-    private fun feedFor(userId: String, userCareer: String?): Flow<InicioFeedUiState> = combine(
+    private fun feedFor(userId: String): Flow<InicioFeedUiState> = combine(
         postRepository.posts,
         preferencesRepository.observePreferences(userId),
         reactionsRepository.observeAllReactions(userId).combine(reactionsRepository.reactionTypes) { summaries, types ->
@@ -195,16 +194,11 @@ class InicioFeedStateHolder @Inject constructor(
                 it.id !in filter.pages.cachedBeforeRefresh && it.fecha > filter.pages.newest) }
         } ?: if (filter.pages.following) emptyList() else posts.take(FEED_PAGE_SIZE)
 
-        val visibleToCareer = loaded.filter { post ->
-            post.autorId == userId || post.alcance != Alcance.CARRERA ||
-                (!userCareer.isNullOrBlank() && post.carrera.equals(userCareer, ignoreCase = true))
-        }
-
         // 1. Filtrar por preferencias de facultad (RF 3 y RF 6)
-        val filteredByPrefs = if (filter.pages.following || preferences.isEmpty()) {
-            visibleToCareer
+        val filteredByPrefs = if (preferences.isEmpty()) {
+            loaded
         } else {
-            visibleToCareer.filter { post ->
+            loaded.filter { post ->
                 val isFacultyEnabled = preferences[post.facultad.displayName]
                 isFacultyEnabled ?: true
             }
@@ -259,7 +253,7 @@ class InicioFeedStateHolder @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<InicioFeedUiState> = sessionRepository.currentUser
-        .flatMapLatest { user -> if (user == null) flowOf(InicioFeedUiState.Loading) else feedFor(user.id, user.carrera) }
+        .flatMapLatest { user -> if (user == null) flowOf(InicioFeedUiState.Loading) else feedFor(user.id) }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),

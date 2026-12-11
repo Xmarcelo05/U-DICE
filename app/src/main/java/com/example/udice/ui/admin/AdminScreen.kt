@@ -239,7 +239,7 @@ private fun AdminActionDialog(
                         AdminField(email, { email = it }, "Correo", enabled, KeyboardType.Email)
                         ExposedDropdownMenuBox(expanded, { if (enabled) expanded = it }) {
                             OutlinedTextField(
-                                value = faculty?.displayName.orEmpty(),
+                                value = faculty?.displayName?.removePrefix("Facultad de ").orEmpty(),
                                 onValueChange = {},
                                 readOnly = true,
                                 singleLine = true,
@@ -252,10 +252,13 @@ private fun AdminActionDialog(
                             )
                             ExposedDropdownMenu(expanded, { expanded = false }) {
                                 Facultad.entries.forEach { option ->
-                                    DropdownMenuItem(text = { Text(option.displayName) }, onClick = {
-                                        faculty = option
-                                        expanded = false
-                                    })
+                                    DropdownMenuItem(
+                                        text = { Text(option.displayName.removePrefix("Facultad de ")) },
+                                        onClick = {
+                                            faculty = option
+                                            expanded = false
+                                        }
+                                    )
                                 }
                             }
                         }

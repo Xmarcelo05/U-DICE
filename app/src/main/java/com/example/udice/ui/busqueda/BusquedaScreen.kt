@@ -74,12 +74,11 @@ private fun PublicationSearch(onPostClick: (String) -> Unit, stateHolder: Busque
     val query by stateHolder.query.collectAsStateWithLifecycle()
     val category by stateHolder.category.collectAsStateWithLifecycle()
     val faculty by stateHolder.faculty.collectAsStateWithLifecycle()
-    val scope by stateHolder.scope.collectAsStateWithLifecycle()
     val dates by stateHolder.dates.collectAsStateWithLifecycle()
     val results by stateHolder.results.collectAsStateWithLifecycle()
     val focus = LocalFocusManager.current
     val listState = rememberLazyListState()
-    LaunchedEffect(query, category, faculty, scope, dates) { listState.scrollToItem(0) }
+    LaunchedEffect(query, category, faculty, dates) { listState.scrollToItem(0) }
     LaunchedEffect(results.posts.size, results.hasMore, results.loading, results.failed) {
         if (results.hasMore && !results.loading && !results.failed && results.posts.isNotEmpty()) {
             snapshotFlow { listState.layoutInfo.visibleItemsInfo.any { it.index >= results.posts.lastIndex } }.first { it }
@@ -109,7 +108,6 @@ private fun PublicationSearch(onPostClick: (String) -> Unit, stateHolder: Busque
             SearchFilter("Categoría", category, categories, Modifier.weight(1f), stateHolder::updateCategory)
             SearchFilter("Facultad", faculty, faculties, Modifier.weight(1f), stateHolder::updateFaculty)
         }
-        SearchFilter("Alcance", scope, scopes, Modifier.fillMaxWidth(), stateHolder::updateScope)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SearchDate("Desde", dates.first, dates.second, true, Modifier.weight(1f)) { stateHolder.updateDate(true, it) }
             SearchDate("Hasta", dates.second, dates.first, false, Modifier.weight(1f)) { stateHolder.updateDate(false, it) }
@@ -201,4 +199,3 @@ private fun SearchDate(
 
 private val categories = Categoria.entries.map { it.name to it.displayName }
 private val faculties = Facultad.entries.map { it.name to it.displayName }
-private val scopes = listOf("GENERAL" to "General", "CARRERA" to "Carrera")

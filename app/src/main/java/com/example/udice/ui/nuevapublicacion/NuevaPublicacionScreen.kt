@@ -31,7 +31,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -53,7 +52,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.udice.data.model.MAX_PUBLICATION_IMAGES
-import com.example.udice.data.model.Alcance
 import com.example.udice.ui.components.PublicationImageGrid
 import com.example.udice.ui.theme.AzulPrincipal
 import com.example.udice.ui.theme.Blanco
@@ -75,7 +73,6 @@ fun NuevaPublicacionScreen(
     onTituloChange: (String) -> Unit,
     onDescripcionChange: (String) -> Unit,
     onCategoriaChange: (String) -> Unit,
-    onAlcanceChange: (Alcance) -> Unit,
     onImagesSelected: (List<Uri>) -> Unit,
     onRemoveImage: (Int) -> Unit,
     onVideoSelected: (Uri?) -> Unit,
@@ -215,43 +212,6 @@ fun NuevaPublicacionScreen(
                         }
                     }
                 }
-
-                Spacer(modifier = Modifier.height(20.dp))
-                Text(
-                    text = "ALCANCE",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = GrisPizarra,
-                    letterSpacing = 0.5.sp
-                )
-                Text(
-                    text = "Elige a qué público va dirigida esta publicación.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = GrisPizarra
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = state.alcance == Alcance.GENERAL,
-                        onClick = { onAlcanceChange(Alcance.GENERAL) },
-                        label = { Text("General") },
-                        enabled = !state.isSubmitting
-                    )
-                    FilterChip(
-                        selected = state.alcance == Alcance.CARRERA,
-                        onClick = { onAlcanceChange(Alcance.CARRERA) },
-                        label = { Text("Mi carrera") },
-                        enabled = !state.isSubmitting
-                    )
-                }
-                Text(
-                    text = if (state.alcance == Alcance.GENERAL) {
-                        "Visible como publicación de alcance general."
-                    } else {
-                        "Se asociará a la carrera registrada en tu cuenta."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
 
                 Spacer(modifier = Modifier.height(24.dp))
 
@@ -398,7 +358,6 @@ fun NuevaPublicacionRoute(
             onTituloChange = { stateHolder.onEvent(NuevaPublicacionEvent.TitleChanged(it)) },
             onDescripcionChange = { stateHolder.onEvent(NuevaPublicacionEvent.DescriptionChanged(it)) },
             onCategoriaChange = { stateHolder.onEvent(NuevaPublicacionEvent.CategorySelected(it)) },
-            onAlcanceChange = { stateHolder.onEvent(NuevaPublicacionEvent.ScopeSelected(it)) },
             onImagesSelected = { stateHolder.onEvent(NuevaPublicacionEvent.ImagesSelected(it)) },
             onRemoveImage = { stateHolder.onEvent(NuevaPublicacionEvent.RemoveImage(it)) },
             onVideoSelected = { stateHolder.onEvent(NuevaPublicacionEvent.VideoSelected(it)) },
@@ -417,7 +376,7 @@ fun NuevaPublicacionScreenPreview() {
     UDICETheme {
         NuevaPublicacionScreen(
             state = NuevaPublicacionUiState.Content(), onTituloChange = {}, onDescripcionChange = {},
-            onCategoriaChange = {}, onAlcanceChange = {}, onImagesSelected = {}, onRemoveImage = {}, onVideoSelected = {}, onSubmit = {}, onDismissSuccess = {}, onPublicacionExitosa = {}
+            onCategoriaChange = {}, onImagesSelected = {}, onRemoveImage = {}, onVideoSelected = {}, onSubmit = {}, onDismissSuccess = {}, onPublicacionExitosa = {}
         )
     }
 }
